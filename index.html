@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=.container, initial-scale=1.0">
+  <title>Number-Riddle-Game</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <div id="welcomeModal">
+    <div>
+      Welcome To Number Riddle Game!🧩<br><br>
+      <span style="font-size: 18px; font-weight:normal;">Get ready to challange your mind!</span>
+    </div>
+  </div>
+  <div id="chooseModal" class="choose-overlay">
+    <div class="choose-title">
+      <p>Choose your difficulty level 🧠</p>
+      <div class="choose-buttons">
+        <button class="choose-btn" id="easyBtn">Easy [3×3]</button>
+        <button class="choose-btn" id="moderateBtn">Moderate [4×4]</button>
+        <button class="choose-btn" id="difficultBtn">Difficult [5×5]</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="dropdown-menu">
+    <button class="dropdown-toggle">☰</button>
+    <div class="dropdown-content">
+      <button class="dropdown-btn">Settings</button>
+      <button class="dropdown-btn">Level</button>
+      <button class="dropdown-btn">About Game</button>
+      <button class="dropdown-btn">About Developer</button>
+      <button class="dropdown-btn">Send Feedback</button>
+      <button class="dropdown-btn">Help</button>
+    </div>
+  </div>
+
+  <div id="winModal">
+    <div class="win-content"> 🎉 Congratulations! 🎉 <br>
+      <span id="winStats"></span><br><br>
+      <button class="btn" onclick="closeWinModal()">Play Again</button>
+    </div>
+  </div>
+  <div id="quitModal" class="modal">
+    <div class="modal-content">
+      <p>Do you want to give up 🥺 ?</p>
+      <div class="btnpanel">
+        <button id="confirmQuit">Yes</button>
+        <button id="cancelQuit">No</button>
+      </div>
+    </div>
+  </div>
+  <audio id="startSound" src="sounds/start.mp3"></audio>
+  <audio id="swapSound" src="sounds/swap.mp3"></audio>
+  <audio id="errorSound" src="sounds/error.mp3"></audio>
+  <audio id="winSound" src="sounds/win.mp3"></audio>
+
+  <div class="container">
+    <h1>Number Riddle </h1>
+    <div class="box-panel">
+      <div class="move-count" id="moveCount">Moves:0 | Time:0s</div>
+      <div class="btnpanel">
+        <button class="btn" id="createBoxBtn">Start</button>
+        <button class="btn" id="randomBoxBtn">Reload</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    const startSound = document.getElementById('startSound');
+    const swapSound = document.getElementById('swapSound');
+    const errorSound = document.getElementById('errorSound');
+    const winSound = document.getElementById('winSound');
+
+    const boxArray = [
+      { number: 1, color: 'red', text: 'one' },
+      { number: 2, color: 'yellow', text: 'two' },
+      { number: 3, color: 'pink', text: 'three' },
+      { number: 4, color: 'cyan', text: 'four' },
+      { number: 5, color: 'purple', text: 'five' },
+      { number: 6, color: 'green', text: 'six' },
+      { number: 7, color: 'maroon', text: 'seven' },
+      { number: 8, color: 'blue', text: 'eight' },
+      { number: 0, color: 'transparent', text: 'zero' }
+    ]
+    const boxPanel = document.querySelector('.box-panel');
+    const createBoxBtn = document.getElementById('createBoxBtn');
+    const randomBoxBtn = document.getElementById('randomBoxBtn');
+    const moveCountEl = document.getElementById('moveCount');
+    const quitModal = document.getElementById('quitModal');
+    const confirmQuit = document.getElementById('confirmQuit');
+    const cancelQuit = document.getElementById('cancelQuit');
+
+    let zeroIndex = 8;
+    let firstShuffleDone = false;
+    let moveCount = 0;
+    let timerInterval = null;
+    let elapsedTime = 0;
+    let gameStarted = false;
+
+    function updateMoveDisplay() {
+      moveCountEl.textContent = `Moves: ${moveCount} | Time: ${elapsedTime}s`;
+    }
+
+    function startTimer() {
+      clearInterval(timerInterval);
+      elapsedTime = 0;
+      timerInterval = setInterval(() => {
+        elapsedTime++;
+        updateMoveDisplay();
+      }, 1000);
+    }
+
+    function createBox() {
+      boxPanel.querySelectorAll('.box').forEach(box => box.remove());
+      boxArray.forEach((item, index) => {
+        const box = document.createElement('div');
+        box.classList.add('box');
+
+        if (item.number !== 0) {
+          box.classList.add(item.color);
+          box.textContent = item.number;
+          box.addEventListener('click', () => swap(index));
+        } else {
+          box.style.background = 'transparent';
+          box.style.border = '2px dashed rgba(255,255,255,0.3)';
+        }
+        boxPanel.insertBefore(box, boxPanel.querySelector('.btnpanel'));
+      });
+    }
+    function checkBeforeSwap(index) {
+      if (zeroIndex == 0 && (index == 1 || index == 3)) {
+        return true
+      }
+      if (zeroIndex == 1 && [0, 2, 4].includes(index)) {
+        return true
+      }
+      if (zeroIndex == 2 && [1, 5].includes(index)) {
+        return true
+      }
+      if (zeroIndex == 3 && [0, 4, 6].includes(index)) {
+        return true
+      }
+      if (zeroIndex == 4 && [1, 3, 5, 7].includes(index)) {
+        return true
+      }
+      if (zeroIndex == 5 && [2, 4, 8].includes(index)) {
+        return true
+      }
+      if (zeroIndex == 6 && [3, 7].includes(index)) {
+        return true
+      }
+      if (zeroIndex == 7 && [4, 6, 8].includes(index)) {
+        return true
+      }
+      if (zeroIndex == 8 && (index == 7 || index == 5)) {
+        return true
+      }
+      return false
+    }
+
+    function swap(index = 0) {
+      if (!gameStarted) return;
+      if (checkBeforeSwap(index)) {
+        swapSound.play();
+        const clickedBox = document.querySelectorAll('.box')[index];
+        clickedBox.classList.add("clicked");
+
+
+        setTimeout(() => {
+          clickedBox.classList.remove("clicked");
+        }, 600);
+
+        const temp = boxArray[index];
+        boxArray[index] = boxArray[zeroIndex];
+        boxArray[zeroIndex] = temp;
+        zeroIndex = index;
+        moveCount++;
+        updateMoveDisplay();
+        createBox();
+        checkWin();
+      } else {
+        errorSound.play();
+        const clickedBox = document.querySelectorAll('.box')[index];
+        clickedBox.classList.add("shake");
+        setTimeout(() => {
+          clickedBox.classList.remove("shake");
+        }, 400);
+      }
+    }
+    function isSolvable(arr) {
+      const nums = arr.map(item => item.number).filter(n => n !== 0);
+      let inversions = 0;
+      for (let i = 0; i < nums.length; i++) {
+        for (let j = i + 1; j < nums.length; j++) {
+          if (nums[i] > nums[j]) inversions++;
+        }
+      }
+      return inversions % 2 === 0;
+    }
+
+
+    function shuffleBoxes() {
+      do {
+        for (let i = boxArray.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [boxArray[i], boxArray[j]] = [boxArray[j], boxArray[i]];
+        }
+        zeroIndex = boxArray.findIndex(item => item.number === 0);
+      } while (!isSolvable(boxArray));
+      createBox();
+    }
+
+
+    function checkWin() {
+      for (let i = 0; i < 8; i++) {
+        if (boxArray[i].number !== i + 1) {
+          return false;
+        }
+      }
+      if (boxArray[8].number === 0) {
+        clearInterval(timerInterval);
+        winSound.play();
+        document.getElementById("winStats").textContent =
+          `You solved the puzzle in ${moveCount} moves and ${elapsedTime} seconds!`;
+        document.getElementById("winModal").style.display = "flex";
+        return true;
+      }
+      return false;
+    }
+
+    function closeWinModal() {
+      document.getElementById("winModal").style.display = "none";
+      shuffleBoxes();
+      moveCount = 0;
+      updateMoveDisplay();
+      startTimer();
+    }
+
+    createBox()
+
+
+    createBoxBtn.addEventListener('click', () => {
+      if (!firstShuffleDone) {
+        startSound.play();
+        shuffleBoxes();
+        moveCount = 0;
+        updateMoveDisplay();
+        startTimer();
+        firstShuffleDone = true;
+        gameStarted = true;
+        createBoxBtn.textContent = 'Quit'
+      } else {
+        quitModal.style.display = 'flex';
+      }
+    });
+
+    randomBoxBtn.addEventListener('click', () => {
+      shuffleBoxes();
+      moveCount = 0;
+      updateMoveDisplay();
+      startTimer();
+    });
+
+    confirmQuit.addEventListener('click', () => {
+      quitModal.style.display = 'none';
+      firstShuffleDone = false;
+      gameStarted = false;
+      moveCount = 0;
+      elapsedTime = 0;
+      clearInterval(timerInterval);
+      updateMoveDisplay();
+
+      boxArray.splice(0, boxArray.length,
+        { number: 1, color: 'red', text: 'one' },
+        { number: 2, color: 'yellow', text: 'two' },
+        { number: 3, color: 'pink', text: 'three' },
+        { number: 4, color: 'cyan', text: 'four' },
+        { number: 5, color: 'purple', text: 'five' },
+        { number: 6, color: 'green', text: 'six' },
+        { number: 7, color: 'maroon', text: 'seven' },
+        { number: 8, color: 'blue', text: 'eight' },
+        { number: 0, color: 'transparent', text: 'zero' }
+      );
+      zeroIndex = 8;
+      createBox();
+      createBoxBtn.textContent = 'Start'
+    });
+
+    cancelQuit.addEventListener('click', () => {
+      quitModal.style.display = 'none';
+    });
+
+
+    document.getElementById('easyBtn').addEventListener('click', () => {
+      document.getElementById('chooseModal').style.display = 'none';
+      createBox();
+    });
+
+    document.getElementById('moderateBtn').addEventListener('click', () => {
+      document.getElementById('chooseModal').style.display = 'none';
+      alert("Moderate 4×4 mode coming soon!");
+    });
+
+    document.getElementById('difficultBtn').addEventListener('click', () => {
+      document.getElementById('chooseModal').style.display = 'none';
+      alert("Difficult 5×5 mode coming soon!");
+    });
+
+    const toggleBtn = document.querySelector('.dropdown-toggle');
+    const dropdownContent = document.querySelector('.dropdown-content');
+
+    toggleBtn.addEventListener('click', () => {
+      dropdownContent.classList.toggle('show');
+      toggleBtn.classList.toggle('active');
+    });
+
+    window.addEventListener('click', (e) => {
+      if (!e.target.closest('.dropdown-menu')) {
+        dropdownContent.style.display = 'none'
+      }
+    });
+
+    window.addEventListener('load', () => {
+      const modal = document.getElementById('welcomeModal');
+      modal.style.opacity = '1';
+      setTimeout(() => {
+        modal.style.transition = 'opacity 1s ease';
+        modal.style.opacity = '0';
+        setTimeout(() => {
+          modal.style.display = 'none';
+          document.getElementById('chooseModal').style.display = 'flex';
+        }, 1000)
+      }, 3000)
+    })
+
+
+
+    //window.addEventListener('load', () => {
+    //  document.getElementById("winStats").textContent =
+    //   `You solved the puzzle in ${moveCount} moves and ${elapsedTime} seconds!`;
+    //  document.getElementById("winModal").style.display = "flex";
+    //});
+
+    //window.addEventListener('load',()=>{
+    //  document.getElementById("quitModal").style.display='flex';
+    //})
+
+  </script>
+</body>
+
+</html>
